@@ -328,6 +328,3 @@ python3 sharp_b2ml.py prog.bas [-o NAME] [--org 0xF560] [--data 0xFA00] [--chunk
 ## Credits and license
 
 Tables and character codes follow **Pocket Tools** (`bas2img`, `wav2bin`) and the Sharp manuals. The PC-1500/1600 tables derive from **SharpDataExchange** by Martin Erzberger (Polyform Noncommercial 1.0.0), so this project is for **noncommercial use only**.
-
-
-**PC-1360 notes (fixes after tests on a real PC-1360 with a 32 KB card):** (1) the ROM's `CALL` statement saves X and Y in display RAM (&2AB4) with a block move of I+1 bytes and restores them with a block move of I+1 bytes *after* the machine code returns, so the program now returns with the registers I and J exactly as at entry (before, I came back as 40, X was restored from the wrong bytes and BASIC ended with ERROR 1). (2) `CLS` with graphics no longer clears the 4 indicator bytes at +60..63 of every 512-byte display block. (3) The ROM dot routine no longer uses the CPU stack to save (0x33) (it is kept in the graphics state) and its measured stack use is 2 bytes, so programs with `LINE` keep the optimised, 40 % smaller code (the Hanoi game compiled to 19.6 KB in 30 s instead of 12.4 KB in 9 s). Test: `tests/1360/t_regress1360.py`.
