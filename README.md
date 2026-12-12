@@ -12,81 +12,23 @@
 | **Convert model** | Converts the display POKEs and the CALL that activates the display of a program from one pocket computer to another (PC-1401/02, PC-140x/1460, PC-1475, PC-125x, PC-126x); lists source and target statements |
 | **Minify / Tidy** | Removes comments and unneeded spaces to save memory, or formats a listing so it is easier to read |
 | **Program info** | Number of lines, size in bytes, variables used, which line calls which, dead jumps |
-| **Basic Compiler** | Compiles a BASIC program to machine code for the PC-1260, PC-1261/62, PC-1360, PC-1403 or PC-1403H (raw binary + start-address file for Pocket Tools, optional BASIC loaders); plugin, see below |
+| **Basic Compiler** | Compiles a BASIC program to machine code for the PC-1260, PC-1261/62, PC-1403 or PC-1403H (raw binary + start-address file for Pocket Tools, optional BASIC loaders); plugin, see below |
 
 More tools can be added as plugins (see below); the compiler *Basic Compiler* is one of them. Python 3, no extra packages.
 
-## Changes since 0.7.2 (0.8.0)
-- **`CLS` and `CURSOR` for the PC-1260.** The PC-1260 display has 2 lines of 24 characters; the compiled program keeps a 48 character
-  screen image (50 bytes below the data page, only when the program uses `CLS`/`CURSOR`). `CURSOR n` (0–47; 24–47 = lower line) makes
-  the following `PRINT`/`INPUT` start at that position and leave the rest of the display as it is, text that does not fit the line
-  goes on in the next one; `CURSOR` alone, `CLS` (which also clears the display at once) and a program start cancel it. Without
-  `CURSOR`, `PRINT` clears the display first, as before. `CURSOR` outside 0..47 stops with status 9. Checked on the real PC-1260 ROM
-  display routine with the example of the PC-1260 manual (`CURSOR 4:PRINT "A"` … gives `A`, `BCDE`, `FG`, `HIJKL` where the manual
-  puts them). The PC-1403 has no `CLS`/`CURSOR` (its ROM does not know them): they are refused there, as every keyword
-  of the *other* model is.
-- **Missing PC-1403 / 1403H functions:** `CUR` (cube root), `RCP` (reciprocal), `y ROT x` (x-th root of y, same priority as `^`),
-  `POL(x,y)` (value r, angle in `Z`, r also in `Y`), `REC(r,angle)` (value x, y in `Y`), `MDF(x)` (rounds to the decimals of the
-  active `USING` mask) and `MEM` (= the free bytes for BASIC below the compiled code). Values are those of the manual
-  (`POL(3,8)` = 8.544003745 at 69.44395478°, `REC(12,30)` = 10.39230485, y = 6). They need real mode (chosen automatically).
-- **Every model has its own keyword list** (`BASIC_KW`, taken from the ROM's keyword table / token sheet). `tests/kwcheck.py`
-  checks for each model that every keyword either compiles (a sample program is compiled) or is classified as not compilable with
-  a reason: PC-1403/1403H 99 keywords, 81 compile, 18 not (manual commands `CONT DELETE LIST LLIST NEW PASS RENUM RUN`, tape
-  `CHAIN CLOAD CLOSE CSAVE LOAD MERGE OPEN SAVE`, calculator conversions `DECI HEX`); PC-1260 78 keywords, 68 compile, 10 not
-  (`CONT LIST LLIST NEW PASS RUN`, `CHAIN CLOAD CSAVE MERGE`). On the PC-1260 the math functions, `USING` and `VAL` compile but need
-  more RAM than the real machine has. A new model needs its own keyword list (`BASIC_KW`, or `"keywords"` in the JSON profile); the check then tells what is missing.
-- **USING inside a PRINT list:** `PRINT "LENGTH"; USING "###.##";M;" M."` works (the mask applies from there on and stays set, like the `USING` statement); an unterminated last string (`PRINT "`) is accepted.
-- **Jumps to labels:** a line may start with a label (`100 "F" PRINT "test"`); `GOTO "F"`, `GOSUB "F"`, `IF D>F THEN "F"`, `IF D>F GOTO "F"` and `ON n GOTO "A","B"` jump to it (any label text; A to Z as usual). An unknown label is a compile error with the line number.
-- **`THEN` is optional** after `IF`, as in Sharp BASIC: `IF N=4 GOTO 20`, `IF N=4 PRINT "X"`, `IF N=4 GOSUB 100`, `IF A=1 B=2` compile to the same code as the version with `THEN`.
-- **VAL and USING** (real and mixed mode, i.e. `--mode auto|real`; `--mode int` refuses them): `VAL(a$)` (sign, decimals, exponent; empty text gives 0), `USING "mask"`, `USING`, `PRINT USING "mask"; ...` with `#`, `.`, `^^^^` and `&` fields. Fixed in this build: USING now rounds to the mask's decimals (2.26 with `###.#` prints 2.3; it used to truncate). Both need the string library, so programs using them do not fit the 2.9 KB of the PC-1260: use the PC-1261/62 or a 1403 target (the compiler says so).
-- Tests: `tests/1260/t_newstmts.py` (CLS/CURSOR on the real ROM, the new functions in real and mixed mode, refusal on the other
-  model) and `tests/kwcheck.py`.
-- **PC-1261/62** (one target, `--model 1261/62`; `1261` and `1262` are accepted as aliases): RAM `&4000`-`&67FF`, BASIC and machine code from `&4080`
-  (memory map of the PC-1260/61/62, start address as in Pocket Tools). Code limit is the data page `&6400`, so about 8 KB of code fit. The supplied PC-1261
-  and PC-1262 ROMs are both byte-identical to the PC-1260 ROM, so the display (`&800F`), key scan and printer routines and the keyword list are those of
-  the PC-1260. Verified on the real ROM in the simulator with this memory map: all 37 corpus programs, the state/BRK tests and the CLS/CURSOR tests pass.
-  Nothing has been tested on real hardware.
-- **PC-1360** (three models: `--model 1360` = 8 KB RAM, `1360-16K`, `1360-32K`; `1360/16K` and `1360/32K` are accepted as aliases): a new profile of its own. The PC-1360 has a bitmap display (150x32 dots, 4 lines of 24 characters) and 8 ROM banks, so the compiler
-  draws the text itself (5x7 font read from ROM bank 1, display RAM `&2800`), scans the keyboard with the ROM routine `&00B5` and switches the bank only while drawing. `PRINT` shows its text in line 1 and
-  clears the other lines; `CLS` and `CURSOR col,line` / `CURSOR n` (0-95) / `CURSOR` work on all four lines (text is cut at the end of the screen instead of scrolling; a position outside 0-95 gives ERROR 3). RAM: the standard 8 KB card
-  `&E000-&FFFF` (BASIC memory `&E030..&F9CF`); the 16 KB model uses `&C000-&FFFF` (BASIC memory from `&C030`) and the 32 KB model `&8000-&FFFF` (from `&8030`); the compiler refuses code that does not fit the chosen model and warns that more than the standard 8 KB card is needed. The size that counts is the RAM the CPU sees by PEEK/POKE/CALL (service manual, memory map for RAM cards): a smaller RAM is repeated at the lower addresses, so code loaded below the model's start overwrites itself, and with a 32 KB card plus another card (40 KB or more in total) only the card in slot 1 (the lower bank 0) is visible; the data page is `&F800`. `NAME.bin` is the bare machine code on all models (`--header` adds the 16-byte file header); it is loaded with `CLOAD M "NAME";&addr` (tested on a real PC-1360), then `CALL &addr`. The BASIC loader (`--loader`) is the alternative.
-  **LCD graphics** (PC-1360 only): `PSET (x,y)[,S|R|X]`, `PRESET (x,y)`, `POINT (x,y)` (1 / 0 / -1 outside the screen), `GCURSOR (x,y)`, `GPRINT` with hexadecimal strings (literals, `A$`, `B$(n)`), numbers (patterns 0..255) and `;`, and `LINE (x1,y1)-(x2,y2)[,S|R|X][,pattern][,B|BF]` also as continuation `LINE -(x,y)`. Dots outside 0..149 / 0..31 are ignored, coordinates beyond +-32767 give the BASIC error. `CLS` clears text and graphics. The drawing is done by machine code routines of the compiler (whole display bytes for vertical lines, horizontal lines and filled boxes `BF`, Bresenham for the other lines): `PSET` takes about 1,300 and a `LINE` over the whole screen under 500,000 simulator cycles, a full `LINE (0,0)-(149,31),X,BF` fill is about 0.06 s on the real machine (the first version, written in BASIC, needed 45 s). They are not the ROM's own routines: the ROM's `PSET`/`LINE` belong to its BASIC interpreter and cannot be called from compiled code. Limit: a slanted `LINE` with a coordinate beyond -8192..8191 is not drawn (horizontal and vertical lines and boxes accept the whole range). The graphics code is added only when the program uses it (about 0.4 KB for `PSET`, about 1.9 KB with `LINE`, 2.2 KB for all graphics commands). `PAINT`, `CIRCLE`, `TEXT` and the plotter commands are refused with the reason.
+## Changes since 0.8.0 (0.8.1)
+- **Machine-code `PRINT USING` / `MDF`** (`b2ml_using.py`, new file, must stay next to `sharp_b2ml.py`): numeric fields (`#`, `.`, `^`), string fields (`&`) and the rounding of `MDF` are done by SC61860 routines instead of BASIC library code. A USING program is ≈2 KB smaller (8177 → 6081 bytes in a multi-field test) and about 40 times faster (a field in well under ¼ s instead of ≈1 s on a PC-1403). Output is identical to 0.8.0 for 560 mask/value combinations (negatives, rounding, 9.999, zero, `^`, `&`, overflow = status 7), in mixed and real mode. Integer-only programs keep the BASIC routines.
+- **PC-1403 / PC-1403H: real-number `+ - * /` also use the ROM's routines**, `REC` uses the ROM's `SIN`/`COS`, and integer→real conversion and exponent packing no longer use a 16-bit division. Results are identical to the compiled routines (checked on 560 random operand pairs incl. overflow, underflow and division by zero); programs with real arithmetic are smaller and about 2–4× faster (simulator: POL/REC test 229 k → 68 k instructions, hyperbolic test 211 k → 147 k).
+- **PC-1403 / PC-1403H: `HSN HCS HTN AHS AHC AHT CUR TEN FACT` use the ROM's own cores** (found in the disassembly, see ROM.md); `REC` now gives `Y = x`, `Z = y` like the machine (it gave `Y = y` before).
+- **INT of a negative number is fixed** (all models): `INT(-3.7)` is now -4, like on the real machines (it gave -3 before). PC-1403/H and PC-1360 use the ROM's `INT`; the PC-1260/61/62 use a compiled routine.
+- **PC-1360: real-number `+ - * /` use the ROM's routines too** (as the PC-1403 does, see above). Same results as the compiled routines (560 random operand pairs incl. overflow, underflow and division by zero), programs with real arithmetic are 250-400 bytes smaller and about 3.5 times faster (simulator: a 100-step loop of `X=X*1.01+X/3-.2` 982 k -> 283 k instructions). The ROM routines change the internal registers `&20`-`&31`, which the compiler saves around each call (18 bytes of heap, only in programs that use real arithmetic). Checked on the real PC-1360 ROM in the simulator (`tests/1360/t_clob_arith.py`).
+- **PC-1403 / PC-1403H: the ROM's own math routines** (`SQR LN LOG EXP SIN COS TAN ASN ACS ATN DEG DMS` and `^`) are called instead of compiled copies, as the PC-1360 build already did. Same digits as the machine's BASIC, programs with math are 0.5–2.5 KB smaller (T04 4642 → 2876 bytes, T19 3875 → 2618, T21 5563 → 2618) and these functions are several times faster. The ROM routines use internal RAM that holds the program's registers; the compiler saves and restores it around each call (about 30 bytes of heap, only in programs that use these functions). The angle byte `&307C` is set from `DEGREE`/`RADIAN`/`GRAD` for the call and restored. Argument checks (ERROR 10 for `SQR(-4)`, `LN(0)`, `ASN(2)` …) are done before the ROM is called, as on the PC-1360. Tested on a simulator that runs the real PC-1403 ROM (`tests/1403`, needs the ROM files, see its README).
+- **Smaller programs:** no `WAIT` statement = no delay code in `PRINT` (about 85 bytes); start-up no longer clears RND/READ/angle variables the program does not use (about 20 bytes).
+- **Faster real numbers:** `MUL10` replaces the generic multiply for the digit loops; real-to-integer conversion is quicker everywhere (PC-1403 test T04 10 s → 3 s, T19 9 s → 6 s, T28 11 s → 8.5 s).
+- **`.bin` files have no header on any model** (`CLOAD M "NAME";&addr`, then `CALL &addr`); `--header` still writes one.
+- **PC-1403 `LET`** is accepted in front of assignments (`10 LET A=10`, `IF A=10 THEN LET B=20`).
+- A warning is given when `INPUT` reads into an integer variable (7.5 becomes 7).
 
-  **Printer** (PC-1360, CE-126P on the 11-pin connector): `LPRINT` (same items as `PRINT`; 24 characters per line, trailing blanks dropped) and `LF [n]` (n blank lines, n a constant 0..999; the CE-126P cannot feed backwards, so negative values are refused). The program calls the ROM's own 11-pin routines of bank 4 through the bank gate (`&1283`): entries `&61` and `&64` send the select bytes `&0F` / `&20` with the printer handshake, entry `&67` sends each character (the same sequence as the ROM's printer open at `&44F9`), then CR. The runtime's internal RAM image is swapped with the ROM's while they run. Verified on the real-ROM simulator with a Python model of the CE-126P taken from PockEmul (`tests/1360/ce126_model.py`, `t_lp1360.py`: 15 cases in integer and real mode, 8 KB and 32 KB of simulated RAM; the printer receives `&0F`, the text, `&0D`). Without a printer the ROM routine raises ERROR 9 and the program stops, as BASIC does. **Not tested**: a real CE-126P, and the ROM's character conversion (letter O / digit 0 shapes) is not applied. The CE-140P (serial connector, plotter) is not supported: `GRAPH`, `LTEXT`, `COLOR`, `CSIZE`, `CROTATE`, `GLCURSOR`, `SORGN`, `LLINE`, `RLINE` stay refused.
-  Verified on a simulator running the real PC-1360 ROMs: all 37 corpus programs (both RAM sizes), the CLS/CURSOR examples of the operation manual (`tests/1360/run1360.py`, `t_cursor1360.py`) and the graphics (`t_gfx1360.py`: the dots of the display RAM compared with a reference model for every statement, integer and real mode, both RAM sizes). The dot order (bit 0 = top dot of a byte) follows the ROM font and the bitmap layout; it was not compared with a real PC-1360, and `PRINT` redraws the text area, so graphics under text can be overwritten.
-- **PC-1260 as a compile target** (*Target model* PC-1260, `--model 1260`). The runtime calls the PC-1260's own ROM routines
-  (display `CALL &800F`, key scan `&03C1`, display on `&043B`, printer `&8021`, all from the PC-1260/61 handbooks and checked
-  against the PC-1260 ROM). Everything else is native code. The PC-1260 has only about 2.9 KB of free RAM for code
-  (`&5880`..`&63FF`), so only small programs fit (integer programs, short string programs); bigger programs are refused with the
-  number of bytes that are too many. There is no BASIC loader for the PC-1260 (it would not fit next to the code; the tab greys the checkbox out): load the `.bin`
-  through Pocket Tools (`MC2Wav --pc=1260`) with `CLOAD M`.
-  The **PC-1261/62** have a BASIC loader (checkbox enabled): the loader text lives in the same RAM as the code, so its parts are cut down to what fits
-  below the code (about 900 bytes of code per part for a large program, up to 1024 for small ones; `RUN` each part, `NEW`, next part, then `CALL`). The loader
-  program itself has not been run on real BASIC (the same scheme as the PC-1403 loader); if the code leaves under 700 bytes free, no loader is made.
-- **New models are added in a table**, not in the code: a model is one entry in `MODELS` (memory map, default data page, loader, `ldram` = loader shares the RAM with the code,
-  `--pc=` name) and one in `ROM_PROFILES` (the ROM routines of the machine, key tables, stack budget). Both can also be given in a
-  JSON file (`--models FILE`, or `sharp_b2ml_models.json` next to the script is read automatically); `sharp_b2ml_models.example.json`
-  shows how. The *Target model* list of the tab shows every model that is defined.
-- Checkbox *Create BASIC loader program(s)* in the tab, unchecked by default (`--loader` on the command line); the loader is made in parts of 1024 bytes
-  (the field *Bytes per loader* was removed; `--chunk N` still exists on the command line). The *Target model* list is sorted by name.
-- The data page default now belongs to the model (`&FA00` for the PC-1403/1403H, `&6400` for the PC-1260).
-- The output for the PC-1403 / PC-1403H is byte for byte the same as 0.7.2 (checked on 276 compilations).
-
-## Changes since 0.7.1 (0.7.2)
-- Binary size shrunk as far as is possible in mixed mode (about 9% smaller than 0.7.0 on average, up to 16% for math-heavy
-  programs): shorter jumps, real variables and constants addressed by a 1-byte offset, repeated instruction runs of the
-  program and of the runtime library shared, identical routine endings kept once, compact storage of real constants
-  (see *size optimisations* in the compiler section). Integer mode profits from most of these too.
-- Option to choose between PC-1403 and PC-1403H (*Target model* in the *Basic Compiler* tab, `--model` on the command line):
-  load address limits, loader size, printed `CLOAD M` line and Pocket Tools `--pc=` value per model
-
-## Changes since 0.7.0 (0.7.1)
-- STR$, LEFT$, RIGHT$, MID$, VAL, Strings implemented
-- LPRINT does correct communication with ce-126p
-- Resolved Header issue and adapted correctly to bin2wav from PocketTools
-  Now it should be possible to use CLOAD M "FILE" without any address
-- Binary shrinked in mixed mode
-- some commands like CHAIN, MEM are not implemented
 
 ## Start
 
@@ -109,7 +51,7 @@ python3 sharptools.py
 | `sharp_convert.py` | Engine of the *Convert model* tab |
 | `sharptools_b2ml.py` | Plugin: the *Basic Compiler* tab |
 | `sharp_b2ml.py` | Engine of the *Basic Compiler* tab (compiler and SC61860 assembler; also works on its own from the command line) |
-| `b2ml_pc1403.py`, `b2ml_pc1260.py`, `b2ml_pc1360.py` | One file per model family (PC-1403/1403H, PC-1260/1261/1262, PC-1360 with 8/16/32 KB RAM): ROM profile, memory maps, BASIC keywords, key tables and the family's own assembler glue. Must stay next to `sharp_b2ml.py` |
+| `b2ml_pc1403.py`, `b2ml_pc1260.py`, `b2ml_pc1360.py`, `b2ml_using.py` | One file per model family (PC-1403/1403H, PC-1260/1261/1262, PC-1360 with 8/16/32 KB RAM): ROM profile, memory maps, BASIC keywords, key tables and the family's own assembler glue; `b2ml_using.py` is the machine code for PRINT USING shared by all families. Must stay next to `sharp_b2ml.py` |
 | `icon.png` | Window icon of `sharptools.py` (optional, must be in the same folder) |
 
 The `sharp_*.py` scripts also work on their own from the command line (see the end of this page), but you do not need that to use SharpTools.
