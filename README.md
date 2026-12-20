@@ -12,7 +12,7 @@
 | **Convert model** | Converts the display POKEs and the CALL that activates the display of a program from one pocket computer to another (PC-1401/02, PC-140x/1460, PC-1475, PC-125x, PC-126x); lists source and target statements |
 | **Minify / Tidy** | Removes comments and unneeded spaces to save memory, or formats a listing so it is easier to read |
 | **Program info** | Number of lines, size in bytes, variables used, which line calls which, dead jumps |
-| **Basic Compiler** | Compiles a BASIC program to machine code for the PC-1260, PC-1261/62, PC-1360, PC-1403 or PC-1403H (raw binary + start-address file for Pocket Tools, optional BASIC loaders) |
+| **Basic Compiler** | Compiles a BASIC program to machine code for the PC-1261/62, PC-1360, PC-1403 or PC-1403H (raw binary + start-address file for Pocket Tools, optional BASIC loaders) |
 
 More tools can be added as plugins (see below). Python 3, no extra packages.
 
